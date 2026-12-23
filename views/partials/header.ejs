@@ -25,7 +25,10 @@
         </div>
 
         <div>
-            <a class="header-a" href="/log-out">Log Out</a>
+            <form action="/log-out" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="header-a logout" type="submit">Log Out</button>
+            </form>
         </div>
 
     </header>

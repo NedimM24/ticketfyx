@@ -2,6 +2,7 @@
     <body>
         <%- include("partials/header.ejs") %>
         <form class="login-page dev-form" action="devRegister" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
             <label for="devcode">Please enter the Dev Code</label>
             <input type="password" name="devcode" id="devcode" required autocomplete="off" placeholder="Dev Code">

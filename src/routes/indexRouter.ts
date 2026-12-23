@@ -1,3 +1,4 @@
+import { attemptLimit } from '../security';
 import express from 'express';
 import passport from 'passport';
 
@@ -21,7 +22,7 @@ import { isAuth, isAdmin, isWorker, isDevOrAdmin } from './authMiddleware';
 
 const router = express.Router();
 
-router.post('/login',
+router.post('/login', attemptLimit(15),
     passport.authenticate('local', {
         successRedirect: '/',
         failureRedirect: '/login',
@@ -30,8 +31,8 @@ router.post('/login',
 );
 
 //CREATE ROUTES
-router.post('/register', addNewUser);
-router.post("/devRegister", isAuth, isWorker, setRoleToDeveloper);
+router.post('/register', attemptLimit(5), addNewUser);
+router.post("/devRegister", isAuth, isWorker, attemptLimit(15), attemptLimit(5, true), setRoleToDeveloper);
 router.post('/newTicket', isAuth, addNewTicket);
 router.post('/comment/:id', isAuth, insertNewComment);
 
@@ -54,7 +55,7 @@ router.post('/ticketPage/:ticketId/comments/:commentId/delete', isAdmin, handleD
 
 
 //LOGOUT
-router.get("/log-out", (req, res, next) => {
+router.post("/log-out", isAuth, (req, res, next) => {
   req.logout((err) => {
     if (err) {
       return next(err);

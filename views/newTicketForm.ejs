@@ -2,6 +2,7 @@
         <%- include("partials/header.ejs") %>
         <%- include("partials/errors.ejs") %>
         <form class="login-page new-ticket-form" action="/newTicket" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
             <label for="title">Title:</label>
             <input type="text" name="title" id="title" required>

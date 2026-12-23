@@ -1,4 +1,5 @@
 import express from 'express';
+import { configureSecurity, csrfProtection } from './security';
 import router from './routes/indexRouter';
 import 'dotenv/config';
 import { pool } from './db/pool';
@@ -17,6 +18,8 @@ if (!sessionSecret?.trim()) {
     throw new Error("SESSION_SECRET must be set to a non-empty value before startup.");
 }
 
+const production = process.env.NODE_ENV === 'production';
+configureSecurity(app, production, process.env.TRUSTED_PROXY_CIDRS);
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, "../public")));
@@ -32,10 +35,14 @@ app.use(session({
     resave: false,
     saveUninitialized: false,
     cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: production,
         maxAge: 30 * 24 * 60 * 60 * 1000
     }
 }));
 
+app.use(csrfProtection);
 app.use(flash());
 app.use(passport.initialize());
 app.use(passport.session());
@@ -46,4 +53,8 @@ app.set('views', './views');
 
 app.use('/', router);
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+if (require.main === module) {
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+}
+
+export default app;

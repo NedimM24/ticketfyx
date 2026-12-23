@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=BBH+Bartle&family=Bebas+Neue&family=Manrope:wght@200..800&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Oswald:wght@200..700&family=Pixelify+Sans:wght@400..700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
+    <script defer src="/ticket.js"></script>
 </head>
 <body>
   
@@ -45,10 +46,11 @@
                             <form class="status dropdown" 
                                 action="/ticket/<%=clickedTicket.id%>/status" 
                                 method="post">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
                                 <label for="status">Update Status: </label>
                                 <!--'open', 'in progress', 'testing', 'resolved' -->
-                                <select name="status" id="status" onchange="this.form.submit()">
+                                <select name="status" id="status">
                                     <option value="open" 
                                         <%= clickedTicket.status === "open" ? "selected" : ""%> 
                                         >Open
@@ -80,10 +82,11 @@
                             <form class="priority dropdown" 
                                 action="/ticket/<%=clickedTicket.id%>/priority" 
                                 method="post">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
                                 <label for="priority">Update Priority: </label>
 
-                                <select name="priority" id="priority" onchange="this.form.submit()">
+                                <select name="priority" id="priority">
                                     <option value="low" 
                                         <%= clickedTicket.priority === "low" ? "selected" : ""%> 
                                         >Low
@@ -119,8 +122,9 @@
                             <form class="dev dropdown" 
                             action="/ticketPage/<%=clickedTicket.id%>/assign" method="post"
                             >
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-                            <select name="devId" id="devId" onchange="this.form.submit()">
+                            <select name="devId" id="devId">
                                 <option value="placeholer" selected>Assign New Dev</option>
                                 <%devs.forEach((dev) => {%>
                                     <option value="<%=dev.id%>"><%=dev.email%></option>
@@ -133,6 +137,7 @@
                         <!-- IF THE USER IS AN ADMIN, THEY HAVE A DELETE TICKET BUTTON -->
                         <%if(user.role === "admin" ) {%>
                             <form class="delete-ticket" action="/ticketPage/<%=clickedTicket.id%>/delete" method="post">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button class="delete-ticket-btn" type="submit">Delete Ticket</button>
                             </form>
                         <%}%>  
@@ -153,6 +158,7 @@
                              <!-- IF THE USER IS AN ADMIN, THEY HAVE A DELETE COMMENT BUTTON -->
                             <%if(user.role === "admin" ) {%>
                                 <form  action="/ticketPage/<%=clickedTicket.id%>/comments/<%=comment.id%>/delete" method="post">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button class="delete-comment" type="submit">Delete Comment</button>
                                 </form>
                             <%}%>  
@@ -162,6 +168,7 @@
 
                     <%- include("partials/errors.ejs") %>
                     <form class="comment-form" action="/comment/<%= clickedTicket.id%>" method="post">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <label for="comment"></label>
                         <input class="comment-input" type="text" name="comment" id="comment"
                         placeholder="write comment here" required>

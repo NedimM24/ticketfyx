@@ -296,6 +296,15 @@ a{
     transition: transform 0.2s ease;
 }
 
+.header-a.logout {
+    border: 0;
+    padding: 0;
+    background: none;
+    font-size: inherit;
+    color: black;
+    cursor: pointer;
+}
+
 .header-a:hover{
     transform: scale(1.03);
 }
