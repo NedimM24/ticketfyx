@@ -9,6 +9,14 @@ export const isAuth: RequestHandler = (req, res, next): void => {
     }
 };
 
+export const isWorker: RequestHandler = (req, res, next): void => {
+    if ((req.user as { role: string } | undefined)?.role !== 'worker') {
+        res.sendStatus(403);
+        return;
+    }
+    next();
+};
+
 //If user is an Admin we can move forward
 export const isAdmin: RequestHandler = (req, res, next): void => {
     const user = req.user as {role: string};

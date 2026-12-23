@@ -5,10 +5,7 @@ import { body, validationResult, Meta } from 'express-validator';
 // Need to tell TS about the user
 type AuthenticatedUser = {
     id: number;
-    email: string;
-    password: string;
     role: string;
-    account_creation_date: Date;
 }
 
 const lengthErr = "Comment must be between 3 and 500 characters."
@@ -53,8 +50,7 @@ export async function handleDeleteCommentById(req: Request, res: Response){
     
     try {
         await deleteCommentById(comment_id);
-    } catch (error) {
-        console.log(error);
+    } catch {
         res.status(500).send('Something went wrong when trying to delete the comment.')
     }
     res.redirect(`/ticketPage/${ticket_id}`)

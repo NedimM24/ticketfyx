@@ -12,6 +12,11 @@ import passport from 'passport';
 const pgSession = require("connect-pg-simple")(session);
 
 const app = express();
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret?.trim()) {
+    throw new Error("SESSION_SECRET must be set to a non-empty value before startup.");
+}
+
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, "../public")));
@@ -23,7 +28,7 @@ app.use(session({
         tableName: "session",
         createTableIfMissing: true
     }),
-    secret: process.env.SESSION_SECRET || "my-secret-key",
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {

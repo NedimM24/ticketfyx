@@ -1,16 +1,8 @@
 import type { Request, Response } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { registerUser, setRoleToDev } from '../db/authQueries';
 import { body, validationResult, Meta } from 'express-validator';
 import bcrypt from 'bcryptjs';
-
-// Need to tell TS about the user
-type AuthenticatedUser = {
-    id: number;
-    email: string;
-    password: string;
-    role: string;
-    account_creation_date: Date;
-}
 
 //CREATE CONTROLLERS
 
@@ -62,47 +54,6 @@ export const addNewUser = [
     }
 ];
 
-// VALIDATION AND CONTROLLER FOR THE DEV CODE
-const codeLowerCase = "Must be lowercase";
-const codeLength = "Must be 6 characters long";
-
-const validateDevCode = [
-    body('devcode').trim()
-    .isLowercase().withMessage(codeLowerCase)
-    .isLength({min: 6, max: 6}).withMessage(codeLength)
-]
-
-//Validate the developer code before running the controller
-export const setRoleToDeveloper = [
-    ...validateDevCode,
-     async (req: Request, res: Response) => {
-        const errors = validationResult(req);
-        if(!errors.isEmpty()){
-            return res.status(400).render('devRegisterForm', {
-                errors: errors.array(), 
-            });
-        }
-        //Get the user submitted dev dcode form the form
-        const {devcode}  = req.body;
-        const user = req.user as AuthenticatedUser;
-        const userId = user.id;
-        try {
-            //check if they entered dev 123
-            if(devcode === "dev123"){
-                await setRoleToDev(userId);
-                res.redirect('/');
-            } else {
-                return res.status(400).render('devRegisterForm', {
-                    errors:[{msg: "Incorrect dev code. Please try again. HINT(dev123)"}]
-                })
-            }
-        } catch (error) {
-            return res.status(500).render('devRegisterForm', {
-                errors: [{msg: "Oops, something went wrong. Please try again."}]
-            })
-        }
-    }
-]
 //READ CONTROLLER
 
 //Displays the registation form
@@ -118,8 +69,44 @@ export function showLoginForm(req: Request, res: Response) {
     })
 };
 
-//Displays the dev register form
 export function showDevRegisterForm(_req: Request, res: Response) {
-    res.render('devRegisterForm')
-};
+    res.render('devRegisterForm');
+}
 
+function validPromotionCode(input: unknown): boolean {
+    const expected = process.env.DEV_PROMOTION_CODE;
+    if (!expected?.trim() || typeof input !== 'string' || !input.trim()) {
+        return false;
+    }
+
+    // Compare fixed-size digests even when the input lengths differ.
+    const digest = (value: string) => createHash('sha256').update(value).digest();
+    return timingSafeEqual(digest(input), digest(expected));
+}
+
+export async function setRoleToDeveloper(req: Request, res: Response) {
+    const deny = () => res.status(403).render('devRegisterForm', {
+        errors: [{ msg: 'Unable to promote this account.' }]
+    });
+
+    if (!validPromotionCode(req.body?.devcode)) {
+        return deny();
+    }
+
+    const { id } = req.user as { id: number };
+    try {
+        if (!await setRoleToDev(id)) {
+            return deny();
+        }
+    } catch {
+        return res.status(500).send('Unable to update account.');
+    }
+
+    // Regenerate the session after the privilege change.
+    req.login({ id, role: 'developer' }, (err) => {
+        if (err) {
+            return res.status(500).send('Please sign in again to refresh your account.');
+        }
+        res.redirect('/');
+    });
+}

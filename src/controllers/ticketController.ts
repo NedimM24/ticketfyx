@@ -19,10 +19,7 @@ import { log } from 'console';
 // Need to tell TS about the user
 type AuthenticatedUser = {
     id: number;
-    email: string;
-    password: string;
     role: string;
-    account_creation_date: Date;
 }
 
 const titleLengthError = 'Title must be between 3 and 30 chars';
@@ -110,8 +107,7 @@ export async function handleDeleteTicketById(req: Request, res: Response){
     const ticketId = Number(req.params.id)
     try {
         await deleteTicketById(ticketId)
-    } catch (error) {
-        console.log(error);
+    } catch {
         return res.status(500).send("Something went wrong when deleting the tickets");
     }
     res.redirect('/');
@@ -121,22 +117,8 @@ export async function handleDeleteTicketById(req: Request, res: Response){
 //ID IS FOUND IN URL PARAMS ON TICKET PAGE AND DEVID IN THE BODY IN THE FORM
 //VARIABLES PASSED TO UPDATE QUERY
 export async function handleUpdateAssignedDev(req: Request, res: Response){
-
-    console.log('hit');
-    console.log('params', req.params);
-    console.log('body', req.body);
-    
-    
-    
-
     const ticketId = Number(req.params.id);
-    const devId = Number(req.body.devId); 
-
-    console.log('ticket',ticketId);
-    console.log('dev', devId);
-    
-    
-
+    const devId = Number(req.body.devId);
     await updateAssignedDev(ticketId, devId);
     res.redirect(`/ticketPage/${ticketId}`)
 }

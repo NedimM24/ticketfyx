@@ -4,10 +4,7 @@ import { getAllTickets, getMyTickets } from '../db/ticketQueries';
 // Need to tell TS about the user
 type AuthenticatedUser = {
     id: number;
-    email: string;
-    password: string;
     role: string;
-    account_creation_date: Date;
 }
 
 //CHECKS WHICH TICKETS BUTTON IS CLICKED AND UPDATES TICKETS ACCORDING TO THE FILTER

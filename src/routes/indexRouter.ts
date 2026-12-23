@@ -2,12 +2,7 @@ import express from 'express';
 import passport from 'passport';
 
 import { home } from '../controllers/homeController';
-import { showForm,
-            addNewUser, 
-            showLoginForm, 
-            showDevRegisterForm,
-            setRoleToDeveloper
-        } from '../controllers/authController';
+import { showForm, addNewUser, showLoginForm, showDevRegisterForm, setRoleToDeveloper } from '../controllers/authController';
 
 import { showNewTicketForm,
           addNewTicket,
@@ -22,7 +17,7 @@ import { handleDeleteCommentById, insertNewComment
 
  } from '../controllers/commentsController';  
 
-import { isAuth, isAdmin, isDeveloper, isDevOrAdmin } from './authMiddleware';
+import { isAuth, isAdmin, isWorker, isDevOrAdmin } from './authMiddleware';
 
 const router = express.Router();
 
@@ -36,7 +31,7 @@ router.post('/login',
 
 //CREATE ROUTES
 router.post('/register', addNewUser);
-router.post('/devRegister', isAuth, setRoleToDeveloper);
+router.post("/devRegister", isAuth, isWorker, setRoleToDeveloper);
 router.post('/newTicket', isAuth, addNewTicket);
 router.post('/comment/:id', isAuth, insertNewComment);
 
@@ -44,7 +39,7 @@ router.post('/comment/:id', isAuth, insertNewComment);
 router.get('/', isAuth, home);
 router.get('/register', showForm);
 router.get('/login', showLoginForm);
-router.get('/devRegister', isAuth, showDevRegisterForm);
+router.get("/devRegister", isAuth, isWorker, showDevRegisterForm);
 router.get('/newTicket', isAuth, showNewTicketForm);
 router.get('/ticketPage/:id', isAuth, showTicketPage);
 
@@ -67,11 +62,6 @@ router.get("/log-out", (req, res, next) => {
     res.redirect("/");
   });
 });
-
-//Test PRINTS THE USER TO CONSOLE
-router.get('/profile', (req, res ) => {
-    console.log(req.user);
-})
 
 export default router;
 

@@ -8,7 +8,7 @@ import { pool } from '../db/pool';
 const verifyCallback: VerifyFunction = async (email, password, done) => {
     try {
         const { rows } = await pool.query(
-            "SELECT * FROM users WHERE email = $1",
+            "SELECT id, role, password FROM users WHERE email = $1",
             [email]
         );
 
@@ -24,7 +24,7 @@ const verifyCallback: VerifyFunction = async (email, password, done) => {
             return done(null, false, { message: "Incorrect username or password" });
         }
 
-        return done(null, user);
+        return done(null, { id: user.id, role: user.role });
 
     } catch (err) {
         return done(err);
@@ -40,10 +40,9 @@ passport.serializeUser((user: any, done) => {
   done(null, user.id);
 });
 
-//Retrieves the full user from the database using the ID stored in the session
 passport.deserializeUser(async (id, done) => {
   try {
-    const { rows } = await pool.query("SELECT * FROM users WHERE id = $1", [id]);
+    const { rows } = await pool.query("SELECT id, role FROM users WHERE id = $1", [id]);
     const user = rows[0];
 
     done(null, user);
