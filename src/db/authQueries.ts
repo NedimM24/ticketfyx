@@ -1,13 +1,5 @@
 import { pool } from './pool';
 
-type User = {
-    id: number;
-    email: string;
-    password: string;
-    role: string;
-    account_creation_date: Date;
-}
-
 //Create query
 export async function registerUser(
     email: string, 
@@ -27,12 +19,9 @@ export async function setRoleToDev(id: number): Promise<boolean> {
     return result.rowCount === 1;
 }
 
-//RETURNS AN ARRAY OF ALL USERS THE HAVE A DEV ROLE
-export async function getAllDevs():Promise<User[]>{
-    const result = await pool.query(
-        `SELECT *
-        FROM users
-        WHERE role = 'developer' `
-    )
+export async function getAllDevs() {
+    const result = await pool.query<{ id: number; email: string }>(
+        "SELECT id, email FROM users WHERE role = 'developer'"
+    );
     return result.rows;
 }

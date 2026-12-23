@@ -17,11 +17,13 @@ export async function newComment(
     comment: string,
     creator: number,
     ticket_id: number
-): Promise <void> {
-    await pool.query(
-    'INSERT INTO comments (comment, creator,  ticket_id) VALUES ($1, $2, $3)', 
-    [comment, creator, ticket_id]
+): Promise<boolean> {
+    const result = await pool.query(
+        `INSERT INTO comments (comment, creator, ticket_id)
+         SELECT $1, $2, id FROM tickets WHERE id = $3`,
+        [comment, creator, ticket_id]
     );
+    return result.rowCount === 1;
 }
 
 //READ
@@ -43,16 +45,10 @@ export async function printCommentsByTicketId(
     return result.rows;
 }
 
-//UPDATE
-
-//DELETE
-
-//QUERY TO DELETE A COMMENT ONCE THE ADMIN CLICKS ON THE BUTTON
-//TAKES IN ID FROM THE URL PARAMS
-export async function deleteCommentById(id: number): Promise<void>{
-    await pool.query(
-        `DELETE FROM comments
-        WHERE id = $1`,
-        [id]
+export async function deleteCommentById(commentId: number, ticketId: number): Promise<boolean> {
+    const result = await pool.query(
+        'DELETE FROM comments WHERE id = $1 AND ticket_id = $2',
+        [commentId, ticketId]
     );
+    return result.rowCount === 1;
 }

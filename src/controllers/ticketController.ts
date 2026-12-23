@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
-import { body, validationResult, Meta } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 import { newTicket, 
-            getAllTickets, 
             getTicketById,
             updateTicketStatus,
             updateTicketPriority,
@@ -9,12 +8,12 @@ import { newTicket,
             updateAssignedDev
         } from '../db/ticketQueries';
 
-import { printCommentsByTicketId
+import { printCommentsByTicketId } from '../db/commentQueries';
+import { getAllDevs } from '../db/authQueries';
+import { resourceId } from './resourceId';
 
- } from '../db/commentQueries';
-
- import { getAllDevs } from '../db/authQueries';
-import { log } from 'console';
+const priorities = ['low', 'medium', 'high', 'critical'];
+const statuses = ['open', 'in progress', 'testing', 'resolved'];
 
 // Need to tell TS about the user
 type AuthenticatedUser = {
@@ -33,7 +32,7 @@ const validateTicket = [
     body('description').trim()
         .isLength({min: 10, max: 300}).withMessage(issueLengthError),
     body('priority')
-        .isIn(['low', 'medium', 'high', 'critical']).withMessage(priorityError)
+        .isString().bail().isIn(priorities).withMessage(priorityError)
 ]
 
 //GRABS USER INFO FROM THE FORM ALONG WITH THE CREATOR ID TO USE AS ARGUEMENTS
@@ -66,61 +65,57 @@ export function showNewTicketForm(req: Request, res: Response){
     res.render('newTicketForm');
 }
 
-//GRABS THE TICKET ID FROM URL PARAMS AND USES IT TO FETCH THAT TICKET
-//SENDS THE TICKET OBJ TO TICKET PAGE EJS
-//ALSO PRINTS COMMENTS BASED ON TICKET ID
-//SENDS ARRAY OF ALL DEVS TO TICKETPAGE EJS
-export async function showTicketPage(req: Request, res: Response){
-    const ticketId = Number(req.params.id)
-    let clickedTicket = await getTicketById(ticketId);
-    let comments = await printCommentsByTicketId(ticketId)
-    let devs = await getAllDevs();
-    res.render('ticketPage', {
-        clickedTicket,
-        comments,
-        user: req.user,
-        devs,
-    });
+export async function showTicketPage(req: Request, res: Response) {
+    const ticketId = resourceId(req.params.id);
+    if (!ticketId) return res.sendStatus(400);
+    return renderTicketPage(req, res, ticketId);
 }
 
-//FUNCTION GETS TICKETID FORM PARAMS AND STATUS FROM REQ BODY FROM ADMIN/DEV DROPDOWN
-//USED THOSE VARIBLED TO QUERY THE DB TO UPDATE STATUS 
-export async function handleUpdateTicketStatus(req: Request, res: Response){
-    const ticketId = Number(req.params.id)
-    const {status} = req.body;
-    await updateTicketStatus(ticketId, status);
-    res.redirect(`/ticketPage/${ticketId}`)
+export async function renderTicketPage(req: Request, res: Response, ticketId: number) {
+    const clickedTicket = await getTicketById(ticketId);
+    if (!clickedTicket) return res.sendStatus(404);
+
+    const user = req.user as AuthenticatedUser;
+    const comments = await printCommentsByTicketId(ticketId);
+    const devs = user.role === 'admin' ? await getAllDevs() : [];
+    res.render('ticketPage', { clickedTicket, comments, user, devs });
 }
 
-//FUNCTION GETS TICKETID FORM PARAMS AND PRIORITY FROM REQ BODY FROM ADMIN/DEV DROPDOWN
-//USED THOSE VARIBLES TO QUERY THE DB TO UPDATE PRIORITY 
-export async function handleUpdateTicketPriority(req: Request, res: Response){
-    const ticketId = Number(req.params.id)
-    const {priority} = req.body;
-    await updateTicketPriority(ticketId, priority);
-    res.redirect(`/ticketPage/${ticketId}`)
+export async function handleUpdateTicketStatus(req: Request, res: Response) {
+    const ticketId = resourceId(req.params.id);
+    const status = req.body.status;
+    if (!ticketId || typeof status !== 'string' || !statuses.includes(status)) {
+        return res.sendStatus(400);
+    }
+    if (!await updateTicketStatus(ticketId, status)) return res.sendStatus(404);
+    res.redirect(`/ticketPage/${ticketId}`);
 }
 
-//FUNCTION THAT DELETES TICKET WHEN ADMIN CLICKS BUTTON
-//ID IS FOUND IN URL PARAMS ON TICKET PAGE AND PASSED TO DB DELETE QUERY
-export async function handleDeleteTicketById(req: Request, res: Response){
-    const ticketId = Number(req.params.id)
+export async function handleUpdateTicketPriority(req: Request, res: Response) {
+    const ticketId = resourceId(req.params.id);
+    const priority = req.body.priority;
+    if (!ticketId || typeof priority !== 'string' || !priorities.includes(priority)) {
+        return res.sendStatus(400);
+    }
+    if (!await updateTicketPriority(ticketId, priority)) return res.sendStatus(404);
+    res.redirect(`/ticketPage/${ticketId}`);
+}
+
+export async function handleDeleteTicketById(req: Request, res: Response) {
+    const ticketId = resourceId(req.params.id);
+    if (!ticketId) return res.sendStatus(400);
     try {
-        await deleteTicketById(ticketId)
+        if (!await deleteTicketById(ticketId)) return res.sendStatus(404);
     } catch {
         return res.status(500).send("Something went wrong when deleting the tickets");
     }
     res.redirect('/');
 }
 
-//FUNCTION THAT UPDATES THE CURRENT TICKETS ASSIGNED DEV WHEN THE ADMIN CLICKS IT
-//ID IS FOUND IN URL PARAMS ON TICKET PAGE AND DEVID IN THE BODY IN THE FORM
-//VARIABLES PASSED TO UPDATE QUERY
-export async function handleUpdateAssignedDev(req: Request, res: Response){
-    const ticketId = Number(req.params.id);
-    const devId = Number(req.body.devId);
-    await updateAssignedDev(ticketId, devId);
-    res.redirect(`/ticketPage/${ticketId}`)
+export async function handleUpdateAssignedDev(req: Request, res: Response) {
+    const ticketId = resourceId(req.params.id);
+    const devId = resourceId(req.body.devId);
+    if (!ticketId || !devId) return res.sendStatus(400);
+    if (!await updateAssignedDev(ticketId, devId)) return res.sendStatus(404);
+    res.redirect(`/ticketPage/${ticketId}`);
 }
-
-

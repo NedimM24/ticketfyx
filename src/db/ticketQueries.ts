@@ -83,47 +83,33 @@ export async function getTicketById(id: number): Promise<Ticket | null> {
     return result.rows[0] ?? null;
 }
 
-//UPDATE
-
-//UPDATES TICKET STATUS BASED ON PASSED ID FROM THE URL PARAMS AND STATUS FROM REQ BODY
-export async function updateTicketStatus(id: number, status: string): Promise<void>{
-    await pool.query(
-        `UPDATE tickets
-        SET status = $1
-        WHERE id = $2`,
+export async function updateTicketStatus(id: number, status: string): Promise<boolean> {
+    const result = await pool.query(
+        'UPDATE tickets SET status = $1 WHERE id = $2',
         [status, id]
-    )
+    );
+    return result.rowCount === 1;
 }
 
-//UPDATES TICKET STATUS BASED ON PASSED ID FROM THE URL PARAMS AND STATUS FROM REQ BODY
-export async function updateTicketPriority(id: number, priority: string): Promise<void>{
-    await pool.query(
-        `UPDATE tickets
-        SET priority = $1
-        WHERE id = $2`,
+export async function updateTicketPriority(id: number, priority: string): Promise<boolean> {
+    const result = await pool.query(
+        'UPDATE tickets SET priority = $1 WHERE id = $2',
         [priority, id]
-    )
+    );
+    return result.rowCount === 1;
 }
 
-//UPDATES THE CURRENT TICKET TO HAVE ASSIGNED DEV THATS PASSED IN
-//USED IN TICKET CONTROLLER
-export async function updateAssignedDev(ticket_id: number, dev_id: number): Promise<void>{
-    await pool.query(
-        `UPDATE tickets
-        SET assigned_developer = $1
-        WHERE id = $2`,
-        [dev_id, ticket_id]
-    )
+export async function updateAssignedDev(ticketId: number, devId: number): Promise<boolean> {
+    const result = await pool.query(
+        `UPDATE tickets SET assigned_developer = $1
+         WHERE id = $2
+           AND EXISTS (SELECT 1 FROM users WHERE id = $1 AND role = 'developer')`,
+        [devId, ticketId]
+    );
+    return result.rowCount === 1;
 }
 
-//DELETE
-
-//DELETES TICKET BASED ON THE GIVEN TICKET ID
-//ID WILL BE BASED ON THE PARAM ON TICKETPAGE
-export async function deleteTicketById(id: number): Promise<void>{
-    await pool.query(
-        `DELETE FROM tickets
-        WHERE id = $1`,
-        [id]
-    )
-} 
+export async function deleteTicketById(id: number): Promise<boolean> {
+    const result = await pool.query('DELETE FROM tickets WHERE id = $1', [id]);
+    return result.rowCount === 1;
+}
