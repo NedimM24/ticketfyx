@@ -6,6 +6,14 @@ A full-stack issue tracking platform where users can report, manage, and resolve
 Live demo: https://ticketfyx-production.up.railway.app
 ADMIN LOGIN - nedAdmin@gmail.com\password123
 
+## Developer Demo Access
+
+1. [Register a new account](https://ticketfyx-production.up.railway.app/register). New accounts start as workers.
+2. Sign in and select **Become A Dev** on the tickets page.
+3. Enter the public demo code `TicketFyxDemo2026` and select **Submit**.
+
+As a developer, you can update ticket status and priority. The demo is shared, so please use fictional information and try edits on a ticket you create.
+
 ## Overview
 
 TicketFyx lets users sign up, submit tickets, track their progress, and collaborate through comments. Access is controlled through three roles:
