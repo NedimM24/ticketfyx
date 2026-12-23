@@ -142,6 +142,8 @@ test('session authentication, forms, role change and logout', async t => {
 });
 
 test('direct requests cannot rotate forwarding headers to evade limits', async t => {
+    process.env.NODE_ENV = 'development';
+    process.env.TRUST_RAILWAY_PROXY = 'true';
     const base = await start(t);
     for (const [path, max] of [['/login', 15], ['/register', 5]]) {
         for (let i = 0; i <= max; i++) {
@@ -149,6 +151,7 @@ test('direct requests cannot rotate forwarding headers to evade limits', async t
             const { token } = await visit(path);
             const response = await visit(path, { _csrf: token }, {
                 'X-Forwarded-For': '192.0.2.' + i,
+                'X-Real-IP': '198.51.100.' + i,
                 'X-Forwarded-Proto': 'https'
             });
             if (i < max) assert.equal(response.status, path === '/login' ? 302 : 400);
@@ -162,6 +165,8 @@ test('direct requests cannot rotate forwarding headers to evade limits', async t
 
 test('production cookies, trusted ingress and worker limits across sessions', async t => {
     process.env.NODE_ENV = 'production';
+    // Explicit CIDRs take precedence even if Railway mode is requested.
+    process.env.TRUST_RAILWAY_PROXY = 'true';
     process.env.TRUSTED_PROXY_CIDRS = '192.0.2.0/24';
     const untrusted = browser(await start(t));
     const direct = await untrusted('/login', undefined, { 'X-Forwarded-Proto': 'https' });
@@ -191,7 +196,48 @@ test('production cookies, trusted ingress and worker limits across sessions', as
     const { token } = await visit('/register', undefined, headers);
     for (let i = 0; i <= 5; i++) {
         headers['X-Forwarded-For'] = '192.0.2.' + i + ', 2001:db8::' + i;
+        headers['X-Real-IP'] = '198.51.100.' + i;
         const result = await visit('/register', { _csrf: token }, headers);
         assert.equal(result.status, i === 5 ? 429 : 400);
     }
+});
+
+test('Railway requires explicit production opt-in and preserves secure login and CSRF', async t => {
+    process.env.NODE_ENV = 'production';
+    const headers = { 'X-Forwarded-Proto': 'https', 'X-Real-IP': '192.0.2.10' };
+    const direct = browser(await start(t));
+    assert.ok(!(await direct('/login', undefined, headers)).cookie);
+
+    process.env.TRUST_RAILWAY_PROXY = 'true';
+    const visit = browser(await start(t));
+    assert.ok(!(await visit('/login')).cookie);
+    const login = await visit('/login', undefined, headers);
+    assert.ok(login.headers.get('set-cookie')?.includes('Secure'));
+    const success = await visit('/login', { email, password, _csrf: login.token }, headers);
+    assert.equal(success.headers.get('location'), '/');
+    assert.ok(success.headers.get('set-cookie')?.includes('Secure'));
+    assert.ok(success.cookie !== login.cookie);
+    const home = await visit('/', undefined, headers);
+    assert.ok(home.html.includes('Become A Dev'));
+    assert.ok(home.token && home.token !== login.token);
+    assert.equal((await visit('/log-out', { _csrf: login.token }, headers)).status, 403);
+    assert.equal((await visit('/log-out', { _csrf: home.token }, headers)).status, 302);
+});
+
+test('Railway limits by X-Real-IP and groups missing or malformed addresses', async t => {
+    process.env.NODE_ENV = 'production';
+    process.env.TRUST_RAILWAY_PROXY = 'true';
+    const visit = browser(await start(t));
+    const headers = { 'X-Forwarded-Proto': 'https' };
+    const { token } = await visit('/register', undefined, headers);
+    const attempt = async extra => (await visit('/register', { _csrf: token }, {
+        ...headers, ...extra
+    })).status;
+    for (let i = 0; i <= 5; i++) {
+        const forwarded = { 'X-Forwarded-For': '192.0.2.' + i };
+        const expected = i === 5 ? 429 : 400;
+        assert.equal(await attempt({ ...forwarded, 'X-Real-IP': '198.51.100.1' }), expected);
+        assert.equal(await attempt(i % 2 ? { ...forwarded, 'X-Real-IP': 'invalid-' + i } : forwarded), expected);
+    }
+    assert.equal(await attempt({ 'X-Real-IP': '198.51.100.2', 'X-Forwarded-For': '192.0.2.5' }), 400);
 });

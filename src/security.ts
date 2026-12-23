@@ -15,6 +15,10 @@ export function configureSecurity(app: Express, production: boolean, trustedProx
         app.set('trust proxy', trustedProxies);
         const matches = app.get('trust proxy fn');
         app.set('trust proxy', (address: string, hop: number) => hop === 0 && matches(address));
+    } else if (production && process.env.TRUST_RAILWAY_PROXY === 'true') {
+        // Requires Railway's HTTP edge as the only untrusted traffic entry point.
+        app.set('trust proxy', 1);
+        app.enable('railway proxy');
     }
 
     app.use((req, res, next) => {
@@ -87,9 +91,10 @@ export function attemptLimit(max: number, byWorker = false): RequestHandler {
     cleanup.unref();
 
     return (req, res, next) => {
+        const clientIp = req.app.enabled('railway proxy') ? req.get('X-Real-IP') : req.ip;
         const key = byWorker
             ? String((req.user as { id: number }).id)
-            : networkKey(req.ip ?? '');
+            : networkKey(clientIp ?? '');
         const now = Date.now();
         const recent = (attempts.get(key) ?? []).filter(time => time > now - windowMs);
         if (recent.length >= max || (!recent.length && attempts.size >= 50000 && !attempts.has(key))) {
